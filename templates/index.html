@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>YouTube Niche Lead Scraper</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#0b0d10; --card:#15181d; --border:#262a31; --txt:#e7eaee; --muted:#8a93a0; --accent:#7c5cff; --good:#22c55e; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--txt); }
+  header { padding: 28px 32px; border-bottom:1px solid var(--border); }
+  h1 { margin:0; font-size:22px; font-weight:600; letter-spacing:-0.01em; }
+  .sub { color:var(--muted); font-size:13px; margin-top:4px; }
+  main { padding: 24px 32px; max-width: 1400px; }
+  .form { display:flex; gap:10px; flex-wrap:wrap; align-items:center; background:var(--card); border:1px solid var(--border); padding:16px; border-radius:12px; }
+  input[type=text], input[type=number] { background:#0f1115; color:var(--txt); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:14px; outline:none; }
+  input[type=text] { flex:1; min-width:240px; }
+  input[type=number] { width:90px; }
+  label.chk { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:13px; cursor:pointer; }
+  button { background:var(--accent); color:white; border:0; padding:10px 18px; border-radius:8px; font-weight:600; cursor:pointer; font-size:14px; }
+  button:disabled { opacity:0.5; cursor:wait; }
+  button.ghost { background:transparent; border:1px solid var(--border); color:var(--txt); }
+  .status { color:var(--muted); font-size:13px; margin:14px 2px; }
+  table { width:100%; border-collapse: collapse; margin-top:14px; font-size:13px; background:var(--card); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--border); vertical-align:top; }
+  th { background:#0f1115; color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:0.04em; }
+  tr:last-child td { border-bottom:0; }
+  .pill { display:inline-block; background:#1d2128; color:var(--good); padding:2px 8px; border-radius:99px; font-size:11px; margin:2px 4px 2px 0; }
+  .pill.muted { color:var(--muted); background:#1a1d22; }
+  a { color:#9aa6ff; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .ttl { font-weight:600; color:var(--txt); }
+  .ch { color:var(--muted); font-size:12px; margin-top:2px; }
+  td.contact { max-width: 320px; }
+  .empty { color:var(--muted); padding:40px; text-align:center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>YouTube Niche Lead Scraper</h1>
+  <div class="sub">Enter a niche → fetch videos → extract emails &amp; socials from descriptions.</div>
+</header>
+<main>
+  <div class="form">
+    <input id="niche" type="text" placeholder='e.g. "vegan fitness coach", "ai automation agency"' />
+    <input id="count" type="number" value="20" min="1" max="100" title="Videos to fetch" />
+    <label class="chk"><input id="only" type="checkbox" checked> only with contacts</label>
+    <button id="go">Scrape</button>
+    <button id="csv" class="ghost" disabled>Export CSV</button>
+  </div>
+  <div class="status" id="status">Ready.</div>
+  <div id="out"></div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const status = (m) => $("status").textContent = m;
+
+function pills(arr, cls="") {
+  if (!arr || !arr.length) return '<span class="pill muted">—</span>';
+  return arr.map(v => `<span class="pill ${cls}">${escapeHtml(v)}</span>`).join("");
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+function render(rows){
+  if (!rows.length) { $("out").innerHTML = '<div class="empty">No results.</div>'; return; }
+  const html = `
+    <table>
+      <thead><tr>
+        <th>Video / Channel</th><th>Emails</th><th>Socials</th><th>Phones / Sites</th><th>Views</th>
+      </tr></thead>
+      <tbody>
+      ${rows.map(r => `
+        <tr>
+          <td>
+            <div class="ttl"><a href="${escapeHtml(r.video_url)}" target="_blank">${escapeHtml(r.title||"")}</a></div>
+            <div class="ch">${r.channel_url ? `<a href="${escapeHtml(r.channel_url)}" target="_blank">${escapeHtml(r.channel||"")}</a>` : escapeHtml(r.channel||"")}</div>
+          </td>
+          <td class="contact">${pills(r.emails)}</td>
+          <td class="contact">
+            ${r.instagram?.length ? `<div>IG: ${pills(r.instagram)}</div>`:""}
+            ${r.twitter?.length ? `<div>X: ${pills(r.twitter)}</div>`:""}
+            ${r.tiktok?.length ? `<div>TT: ${pills(r.tiktok)}</div>`:""}
+            ${(!r.instagram?.length && !r.twitter?.length && !r.tiktok?.length) ? '<span class="pill muted">—</span>' : ""}
+          </td>
+          <td class="contact">
+            ${r.phones?.length ? `<div>${pills(r.phones)}</div>`:""}
+            ${r.websites?.length ? `<div>${pills(r.websites)}</div>`:""}
+            ${(!r.phones?.length && !r.websites?.length) ? '<span class="pill muted">—</span>' : ""}
+          </td>
+          <td>${r.views ? r.views.toLocaleString() : "—"}</td>
+        </tr>`).join("")}
+      </tbody>
+    </table>`;
+  $("out").innerHTML = html;
+}
+
+$("go").onclick = async () => {
+  const niche = $("niche").value.trim();
+  if (!niche) { status("Enter a niche first."); return; }
+  const count = parseInt($("count").value) || 20;
+  const only_with_contact = $("only").checked;
+  $("go").disabled = true; $("csv").disabled = true;
+  status(`Searching YouTube for "${niche}" (this may take 30–90s)…`);
+  try {
+    const res = await fetch("/api/scrape", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({niche, count, only_with_contact})});
+    const data = await res.json();
+    if (data.error) { status("Error: " + data.error); return; }
+    status(`Found ${data.count} ${only_with_contact ? "with contacts" : "videos"}.`);
+    render(data.results);
+    $("csv").disabled = data.count === 0;
+  } catch (e) {
+    status("Failed: " + e.message);
+  } finally {
+    $("go").disabled = false;
+  }
+};
+$("csv").onclick = () => window.location.href = "/api/export.csv";
+$("niche").addEventListener("keydown", e => { if (e.key === "Enter") $("go").click(); });
+</script>
+</body>
+</html>
