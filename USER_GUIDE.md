@@ -38,7 +38,7 @@ That's it. No accounts, no API keys, nothing to pay for.
 
 ## How to Run It
 
-1. Go to the project folder: `C:\Users\HP\Desktop\claude resources\youtube-lead-scraper\`
+1. Open the `youtube-lead-scraper` folder you downloaded
 2. **Double-click `run.bat`**
 3. Your browser opens automatically to `http://127.0.0.1:5000`
 
@@ -106,7 +106,7 @@ The scraper uses pattern matching to pull these from each description:
 | **Twitter/X** | `twitter.com/username`, `x.com/username` |
 | **TikTok** | `tiktok.com/@username` |
 | **Websites** | Any external URL (filters out YouTube/social links) |
-| **Phones** | International + local formats with 8+ digits |
+| **Phones** | International and local formats with 8 to 15 digits, plus WhatsApp links (`wa.me/...`) |
 
 Not every video will have all of these — most creators put **at least** an email or website in their description for business inquiries.
 
@@ -163,7 +163,7 @@ py -m pip install -U yt-dlp
 For power users — skip the web UI:
 
 ```
-cd "C:\Users\HP\Desktop\claude resources\youtube-lead-scraper"
+cd path\to\youtube-lead-scraper
 py scraper.py "ai automation agency" 30
 ```
 
@@ -188,4 +188,4 @@ youtube-lead-scraper/
 
 ## Need Help?
 
-If something breaks or a feature is missing, just describe what you wanted and what happened — most issues are quick fixes.
+Open an issue at https://github.com/DevanshKalra-ai/youtube-lead-scraper/issues and describe what you wanted and what happened.
