@@ -1,38 +1,77 @@
 """YouTube niche lead scraper — search by keyword, extract descriptions + contact info."""
 import re
+from urllib.parse import urlparse
+
 from yt_dlp import YoutubeDL
 
-EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
-PHONE_RE = re.compile(r"(?:(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{2,4}\)?[\s.-]?)?\d{3,4}[\s.-]?\d{4})")
-INSTAGRAM_RE = re.compile(r"(?:instagram\.com/|(?<!\w)ig[:\s]+@?|(?<!\w)insta[:\s]+@?)([A-Za-z0-9_.]{2,30})", re.I)
-TWITTER_RE = re.compile(r"(?:twitter\.com/|x\.com/|(?<!\w)twitter[:\s]+@?)([A-Za-z0-9_]{2,15})", re.I)
-TIKTOK_RE = re.compile(r"tiktok\.com/@?([A-Za-z0-9_.]{2,30})", re.I)
-URL_RE = re.compile(r"https?://[^\s)>\]]+", re.I)
+EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,}")
+PHONE_RE = re.compile(r"(?<![\w#@])(?:\(?\+?\d{1,3}\)?[ .-]?)?(?:\(?\d{2,5}\)?[ .-]?)?\d{3,5}[ .-]?\d{4,5}(?!\w)")
+WHATSAPP_RE = re.compile(r"(?:wa\.me/|whatsapp\.com/send/?\?phone=)\+?(\d{8,15})(?!\d)", re.IGNORECASE)
+URL_RE = re.compile(r"https?://[^\s<>\"')\]]+", re.IGNORECASE)
+
+# Profile links, with or without a scheme. The lookbehind stops "x.com" from
+# matching inside other domains such as netflix.com or dropbox.com.
+_HOST = r"(?<![\w.@-])(?:https?://)?(?:www\.|m\.|mobile\.)?"
+_END = r"(?![\w.]*\w)"
+INSTAGRAM_URL_RE = re.compile(_HOST + r"instagram\.com/@?([A-Za-z0-9_.]{1,30})", re.IGNORECASE)
+TWITTER_URL_RE = re.compile(_HOST + r"(?:twitter|x)\.com/@?([A-Za-z0-9_]{1,15})(?!\w)", re.IGNORECASE)
+TIKTOK_URL_RE = re.compile(_HOST + r"tiktok\.com/@([A-Za-z0-9_.]{2,30})", re.IGNORECASE)
+
+# Written handles: "IG: @name", "insta: name", "Twitter @name". Either a colon
+# or an @ is required, so prose like "follow my insta and" is not a handle.
+_LABEL = r"(?<!\w)(?:%s)(?:[ \t]*:[ \t]*@?|[ \t]+@)"
+INSTAGRAM_TEXT_RE = re.compile(_LABEL % "instagram|insta|ig" + r"([A-Za-z0-9_.]{2,30})" + _END, re.IGNORECASE)
+TWITTER_TEXT_RE = re.compile(_LABEL % "twitter" + r"([A-Za-z0-9_]{2,15})" + _END, re.IGNORECASE)
 
 SOCIAL_DOMAINS = ("youtube.com", "youtu.be", "instagram.com", "twitter.com", "x.com", "tiktok.com", "facebook.com")
 
+# First path segments that are pages on the site, not accounts.
+NOT_HANDLES = {
+    "instagram": {"p", "reel", "reels", "stories", "explore", "tv", "accounts"},
+    "twitter": {"i", "home", "intent", "share", "search", "hashtag", "explore"},
+}
+
+
+def _phones(text: str, prose: str) -> list[str]:
+    unique = {}
+    for phone in PHONE_RE.findall(prose) + ["+" + n for n in WHATSAPP_RE.findall(text)]:
+        if ")" not in phone:
+            phone = phone.lstrip("(")
+        digits = re.sub(r"\D", "", phone)
+        if 8 <= len(digits) <= 15:
+            unique.setdefault(digits, phone)
+    return sorted(unique.values())
+
+
+def _is_social(url: str) -> bool:
+    try:
+        host = (urlparse(url).hostname or "").lower()
+    except ValueError:
+        return False
+    return any(host == d or host.endswith("." + d) for d in SOCIAL_DOMAINS)
+
+
+def _handles(text: str, prose: str, url_re: re.Pattern, text_re: re.Pattern | None, skip: set[str] = frozenset()) -> list[str]:
+    found = url_re.findall(text) + (text_re.findall(prose) if text_re else [])
+    unique = {}
+    for handle in (h.rstrip(".") for h in found):
+        if handle and handle.lower() not in skip:
+            unique.setdefault(handle.lower(), handle)
+    return sorted(unique.values())
+
 
 def extract_contacts(text: str) -> dict:
-    if not text:
-        text = ""
-    emails = sorted(set(m.lower() for m in EMAIL_RE.findall(text)))
-    instagram = sorted(set(INSTAGRAM_RE.findall(text)))
-    twitter = sorted(set(TWITTER_RE.findall(text)))
-    tiktok = sorted(set(TIKTOK_RE.findall(text)))
-    all_urls = URL_RE.findall(text)
-    websites = sorted(set(
-        u.rstrip(".,);:") for u in all_urls
-        if not any(d in u.lower() for d in SOCIAL_DOMAINS)
-    ))
-    phones_raw = PHONE_RE.findall(text)
-    phones = sorted(set(p.strip() for p in phones_raw if len(re.sub(r"\D", "", p)) >= 8))
+    text = text or ""
+    urls = [u.rstrip(".,;:!?*") for u in URL_RE.findall(text)]
+    # Links and emails contain digits and words that look like phones or handles.
+    prose = EMAIL_RE.sub(" ", URL_RE.sub(" ", text))
     return {
-        "emails": emails,
-        "instagram": instagram,
-        "twitter": twitter,
-        "tiktok": tiktok,
-        "websites": websites,
-        "phones": phones,
+        "emails": sorted({m.lower() for m in EMAIL_RE.findall(text)}),
+        "instagram": _handles(text, prose, INSTAGRAM_URL_RE, INSTAGRAM_TEXT_RE, NOT_HANDLES["instagram"]),
+        "twitter": _handles(text, prose, TWITTER_URL_RE, TWITTER_TEXT_RE, NOT_HANDLES["twitter"]),
+        "tiktok": _handles(text, prose, TIKTOK_URL_RE, None),
+        "websites": sorted({u for u in urls if not _is_social(u)}),
+        "phones": _phones(text, prose),
     }
 
 
@@ -64,17 +103,16 @@ def search_youtube(niche: str, count: int = 20) -> list[dict]:
                 "duration": e.get("duration"),
                 "description": description,
                 **contacts,
-                "has_contact": bool(contacts["emails"] or contacts["instagram"] or contacts["websites"] or contacts["phones"]),
+                "has_contact": any(contacts.values()),
             })
     return results
 
 
 if __name__ == "__main__":
-    import json, sys
-    try:
+    import json
+    import sys
+    if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    except Exception:
-        pass
     niche = sys.argv[1] if len(sys.argv) > 1 else "fitness coach"
     n = int(sys.argv[2]) if len(sys.argv) > 2 else 5
     print(json.dumps(search_youtube(niche, n), indent=2, ensure_ascii=False))
