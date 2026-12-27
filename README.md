@@ -4,7 +4,7 @@ Find creators in any niche on YouTube and automatically extract their contact in
 
 Built for **lead generation**, **influencer outreach**, and **B2B prospecting**. 100% free, no API keys, no quotas.
 
-![Python](https://img.shields.io/badge/python-3.10+-blue) ![License](https://img.shields.io/badge/license-MIT-green) ![No API Key](https://img.shields.io/badge/API_key-not_required-success)
+[![tests](https://github.com/DevanshKalra-ai/youtube-lead-scraper/actions/workflows/tests.yml/badge.svg)](https://github.com/DevanshKalra-ai/youtube-lead-scraper/actions/workflows/tests.yml) ![Python](https://img.shields.io/badge/python-3.10+-blue) ![License](https://img.shields.io/badge/license-MIT-green) ![No API Key](https://img.shields.io/badge/API_key-not_required-success)
 
 ---
 
@@ -32,6 +32,8 @@ This tool does **all three** — searches, scrapes, and extracts contacts — lo
 ---
 
 ## Demo
+
+![Results table with example data](docs/screenshot.png)
 
 ```
 Niche: "ai automation agency"   Count: 20   ☑ Only with contacts
@@ -95,7 +97,7 @@ Outputs JSON of results to stdout.
 | Twitter/X  | `twitter.com/x`, `x.com/x`, `twitter: @x`                |
 | TikTok     | `tiktok.com/@x`                                          |
 | Websites   | Any external URL (filters out YouTube/major socials)     |
-| Phones     | International + local formats with 8+ digits             |
+| Phones     | International and local formats, 8 to 15 digits, and `wa.me` links |
 
 ---
 
