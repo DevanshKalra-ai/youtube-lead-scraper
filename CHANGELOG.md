@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2026-12-27)
 
 ### Fixed
 - Domains that contain `x.com`, such as `netflix.com`, `wix.com` and `dropbox.com`, are listed as websites instead of being read as X/Twitter accounts.
